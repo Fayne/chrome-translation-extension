@@ -70,7 +70,6 @@ async function requestTranslate(text, options = {}) {
       body: JSON.stringify({
         text,
         type: options.type || "page", // "page" | "selection"
-        needPhonetic: !!options.needPhonetic,
         target: "zh-CN"
       }),
       signal: controller.signal
@@ -98,7 +97,6 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "CN_API_TRANSLATE") {
     requestTranslate(msg.text, {
       type: msg.reqType,
-      needPhonetic: msg.needPhonetic
     }).then(sendResponse);
     return true; // 异步响应
   }

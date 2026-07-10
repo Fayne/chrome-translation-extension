@@ -20,12 +20,11 @@
 
   // ---------- 与 background 通信 ----------
   // text 是一个纯字符串（选词翻译时是选中内容；整页翻译时是拼接好的一整段文字）
-  function apiTranslate(text, reqType, needPhonetic) {
+  function apiTranslate(text, reqType) {
     return chrome.runtime.sendMessage({
       type: "CN_API_TRANSLATE",
       text,
       reqType,
-      needPhonetic
     });
   }
 
@@ -138,9 +137,7 @@
     if (!trimmed) return;
 
     const popup = showSelectionPopup(trimmed, "loading");
-    const needPhonetic = isLikelyWordOrShortPhrase(trimmed);
-
-    const resp = await apiTranslate(trimmed, "selection", needPhonetic);
+    const resp = await apiTranslate(trimmed, 'selection');
     if (!resp || !resp.ok) {
       renderSelectionResult(popup, null, (resp && resp.error) || "未知错误，请检查本地翻译服务是否启动、以及“选项”里的接口地址是否正确。");
       return;

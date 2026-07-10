@@ -35,7 +35,6 @@ Content-Type: application/json
 {
   "text": "第一段正文...\n第二段正文...\n第三段正文...",
   "type": "page",        // "page"（整页） 或 "selection"（选词）
-  "needPhonetic": false, // 只有选中的是单词/短语时才会是 true
   "target": "zh-CN"
 }
 ```
@@ -53,7 +52,6 @@ Content-Type: application/json
 }
 ```
 
-当 `needPhonetic: true` 且原文是单词/短语时，`phonetic` 应返回国际音标（不带斜杠即可，插件会自动加上 `/ /`），
 例如 `"phonetic": "wɜːrld"`；其余情况返回 `null` 即可。
 
 ### Laravel 路由 + 控制器参考骨架
@@ -75,7 +73,6 @@ class TranslateController extends Controller
     public function translate(Request $request)
     {
         $text = (string) $request->input('text', '');
-        $needPhonetic = $request->boolean('needPhonetic');
 
         if ($text === '') {
             return response()->json(['translation' => '', 'phonetic' => null]);
