@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>网页译中</title>
+<style>
+  body {
+    width: 240px;
+    margin: 0;
+    padding: 14px;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #111827;
+  }
+  h1 {
+    font-size: 15px;
+    margin: 0 0 10px;
+  }
+  button {
+    width: 100%;
+    padding: 9px 0;
+    margin-bottom: 8px;
+    border: 1px solid #d1d5db;
+    background: #f9fafb;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #f3f4f6; }
+  button.primary {
+    background: #2563eb;
+    color: #fff;
+    border-color: #2563eb;
+  }
+  button.primary:hover { background: #1d4ed8; }
+  .tip {
+    font-size: 12px;
+    color: #6b7280;
+    margin-top: 8px;
+    line-height: 1.5;
+  }
+  a { color: #2563eb; text-decoration: none; }
+</style>
+</head>
+<body>
+  <h1>网页译中</h1>
+  <button class="primary" id="btn-translate-page">翻译本页为中文</button>
+  <button id="btn-toggle-original">显示 / 隐藏原文</button>
+  <div class="tip">
+    选中文字后右键即可翻译并显示音标。<br />
+    <a href="#" id="open-options">设置本地翻译接口地址</a>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

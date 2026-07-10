@@ -1,0 +1,90 @@
+.cn-translator-inserted {
+  color: #1a56db;
+  background: #eff6ff;
+  border-left: 3px solid #2563eb;
+  padding: 4px 8px;
+  margin: 4px 0;
+  font-size: 0.95em;
+  line-height: 1.6;
+  border-radius: 4px;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+.cn-translator-popup {
+  position: absolute;
+  z-index: 2147483647;
+  max-width: 320px;
+  min-width: 180px;
+  background: #ffffff;
+  color: #111827;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+  padding: 10px 12px;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.cn-translator-popup-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.cn-translator-original {
+  font-weight: 600;
+  color: #374151;
+  word-break: break-word;
+}
+
+.cn-translator-close {
+  background: none;
+  border: none;
+  font-size: 16px;
+  line-height: 1;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0 2px;
+  flex-shrink: 0;
+}
+.cn-translator-close:hover {
+  color: #374151;
+}
+
+.cn-translator-phonetic {
+  color: #6b7280;
+  font-style: italic;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.cn-translator-translation {
+  color: #1a56db;
+  font-weight: 500;
+}
+
+.cn-translator-loading {
+  color: #9ca3af;
+}
+
+.cn-translator-error {
+  color: #dc2626;
+  font-size: 13px;
+}
+
+.cn-translator-status-badge {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 2147483647;
+  background: #111827;
+  color: #fff;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+}

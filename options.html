@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>网页译中 - 设置</title>
+<style>
+  body {
+    max-width: 520px;
+    margin: 40px auto;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    color: #111827;
+    padding: 0 16px;
+  }
+  h1 { font-size: 18px; }
+  label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    margin: 16px 0 6px;
+  }
+  input[type="text"], input[type="number"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+    box-sizing: border-box;
+  }
+  .hint {
+    font-size: 12px;
+    color: #6b7280;
+    margin-top: 4px;
+    line-height: 1.5;
+  }
+  button {
+    margin-top: 20px;
+    padding: 9px 18px;
+    background: #2563eb;
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #1d4ed8; }
+  #status {
+    margin-left: 10px;
+    font-size: 13px;
+    color: #16a34a;
+  }
+  pre {
+    background: #f3f4f6;
+    padding: 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    overflow-x: auto;
+  }
+</style>
+</head>
+<body>
+  <h1>网页译中 — 设置</h1>
+
+  <label for="apiUrl">本地翻译接口地址</label>
+  <input type="text" id="apiUrl" placeholder="http://laravel13.test/api/translate" />
+  <div class="hint">
+    这是你在 Laravel + Herd 里暴露的接口地址，插件会以 POST JSON 的方式向它发起请求。
+  </div>
+
+  <label for="batchSize">整页翻译每批文本数量</label>
+  <input type="number" id="batchSize" min="1" max="100" />
+  <div class="hint">数值越大，请求次数越少，但单次请求给 Ollama 的负担也越大。</div>
+
+  <label for="concurrency">整页翻译并发请求数</label>
+  <input type="number" id="concurrency" min="1" max="10" />
+  <div class="hint">本地跑 Ollama 建议设为 1，避免同时打多个请求把显卡/内存占满。</div>
+
+  <label for="timeoutMs">单次请求超时时间（毫秒）</label>
+  <input type="number" id="timeoutMs" min="1000" step="1000" />
+
+  <button id="save">保存</button>
+  <span id="status"></span>
+
+  <h2 style="font-size:14px;margin-top:32px;">接口约定（供参考）</h2>
+  <p class="hint">插件会向上面的地址发送如下请求：</p>
+  <pre>POST /api/translate
+{
+  "items": [{ "text": "Hello world" }, ...],
+  "type": "page" | "selection",
+  "needPhonetic": true | false,
+  "target": "zh-CN"
+}</pre>
+  <p class="hint">期望的响应格式：</p>
+  <pre>{
+  "results": [
+    {
+      "text": "Hello world",
+      "translation": "你好，世界",
+      "phonetic": "helˈoʊ wɜːrld"   // 仅整词/短语时需要，可为空
+    }
+  ]
+}</pre>
+
+  <script src="options.js"></script>
+</body>
+</html>
