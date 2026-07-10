@@ -7,10 +7,11 @@
 
 - 🖱️ **右键菜单**
   - 选中文字后右键 → `翻译 "xxx" 并显示音标`：弹出小卡片，显示原文 / 中文翻译 / 音标（仅短词短语会请求音标）
-  - 右键 → `翻译整个页面为中文`：把页面正文逐段翻译，译文以蓝色小方块插入在原文下方（类似沉浸式翻译的双语对照效果）
-  - 右键 → `切换显示 / 隐藏原文`：只看译文
-- 🧩 **工具栏图标弹窗**：点击图标也可以直接翻译本页 / 切换原文显示
-- ⚙️ **设置页**：配置你本地 Laravel 接口地址、批量大小、并发数、超时时间
+  - 右键 → `翻译整个页面为中文`：提取页面纯文字（不含 HTML 标签，段落间用换行符拼接成**一整个字符串**），
+    一次性发给后端翻译，翻译结果显示在**右侧翻译面板**里，不会改动原网页的 DOM 结构
+  - 右键 → `显示 / 隐藏翻译面板`：翻译过一次之后，可以直接开关这个面板（不会重复请求）
+- 🧩 **工具栏图标弹窗**：点击图标也可以直接翻译本页 / 切换翻译面板
+- ⚙️ **设置页**：配置你本地 Laravel 接口地址、请求超时时间
 
 ## 安装（开发者模式加载）
 
@@ -25,43 +26,35 @@
 
 ## 你需要在 Laravel 里实现的接口
 
-**请求**（插件 → 你的服务）：
+**请求**（插件 → 你的服务）—— `text` 永远是**一个纯字符串**，插件不会把内容拆成数组：
 
 ```
 POST /api/translate
 Content-Type: application/json
 
 {
-  "items": [
-    { "text": "Hello world" },
-    { "text": "Another sentence to translate." }
-  ],
-  "type": "page",       // "page"（整页批量） 或 "selection"（选词）
+  "text": "第一段正文...\n第二段正文...\n第三段正文...",
+  "type": "page",        // "page"（整页） 或 "selection"（选词）
   "needPhonetic": false, // 只有选中的是单词/短语时才会是 true
   "target": "zh-CN"
 }
 ```
 
-**响应**（你的服务 → 插件），`results` 顺序必须和请求的 `items` 一一对应：
+- `type: "page"` 时，`text` 是插件按可视段落（p / li / h1-h6 / td 等）提取出来的纯文字，
+  段落之间用 `\n` 分隔，已经去除了所有 HTML 标签，也去掉了明显重复的段落。
+- `type: "selection"` 时，`text` 就是用户选中的原文（一个词、一句话，或一段话）。
+
+**响应**（你的服务 → 插件）—— 同样只需要返回**一个字符串**，不需要按段落拆开返回：
 
 ```json
 {
-  "results": [
-    {
-      "text": "Hello world",
-      "translation": "你好，世界",
-      "phonetic": null
-    },
-    {
-      "text": "Another sentence to translate.",
-      "translation": "另一句待翻译的句子。",
-      "phonetic": null
-    }
-  ]
+  "translation": "翻译后的整段中文文字，可以是多段，用换行符分隔",
+  "phonetic": null
 }
 ```
 
-当 `needPhonetic: true` 且原文是单词/短语时，`phonetic` 应返回国际音标（不带斜杠即可，插件会自动加上 `/ /`），例如 `"phonetic": "wɜːrld"`。
+当 `needPhonetic: true` 且原文是单词/短语时，`phonetic` 应返回国际音标（不带斜杠即可，插件会自动加上 `/ /`），
+例如 `"phonetic": "wɜːrld"`；其余情况返回 `null` 即可。
 
 ### Laravel 路由 + 控制器参考骨架
 
@@ -81,54 +74,48 @@ class TranslateController extends Controller
 {
     public function translate(Request $request)
     {
-        $items = $request->input('items', []);
+        $text = (string) $request->input('text', '');
         $needPhonetic = $request->boolean('needPhonetic');
 
-        $results = [];
-        foreach ($items as $item) {
-            $text = $item['text'] ?? '';
-            if ($text === '') {
-                $results[] = ['text' => $text, 'translation' => '', 'phonetic' => null];
-                continue;
-            }
-
-            $prompt = $needPhonetic
-                ? "请把下面的英文翻译成中文，并给出国际音标（IPA，不含斜杠）。"
-                  . "只返回 JSON，格式为 {\"translation\":\"...\",\"phonetic\":\"...\"}，不要多余文字。\n\n{$text}"
-                : "请把下面的内容翻译成简体中文，只返回翻译结果本身，不要解释、不要引号。\n\n{$text}";
-
-            $resp = Http::timeout(30)->post('http://localhost:11434/api/generate', [
-                'model' => 'qwen2.5:7b', // 换成你本地拉取的模型
-                'prompt' => $prompt,
-                'stream' => false,
-            ]);
-
-            $raw = trim($resp->json('response', ''));
-
-            if ($needPhonetic) {
-                $parsed = json_decode($raw, true);
-                $results[] = [
-                    'text' => $text,
-                    'translation' => $parsed['translation'] ?? $raw,
-                    'phonetic' => $parsed['phonetic'] ?? null,
-                ];
-            } else {
-                $results[] = [
-                    'text' => $text,
-                    'translation' => $raw,
-                    'phonetic' => null,
-                ];
-            }
+        if ($text === '') {
+            return response()->json(['translation' => '', 'phonetic' => null]);
         }
 
-        return response()->json(['results' => $results]);
+        $prompt = $needPhonetic
+            ? "请把下面的英文翻译成中文，并给出国际音标（IPA，不含斜杠）。"
+              . "只返回 JSON，格式为 {\"translation\":\"...\",\"phonetic\":\"...\"}，不要多余文字。\n\n{$text}"
+            : "请把下面的内容翻译成简体中文。如果原文本身按行分了多段（用换行符分隔），"
+              . "请保持同样的换行结构逐段翻译后再拼接返回，不要合并成一段。只返回翻译结果本身，不要解释、不要加引号。\n\n{$text}";
+
+        $resp = Http::timeout(120)->post('http://localhost:11434/api/generate', [
+            'model' => 'qwen2.5:7b', // 换成你本地拉取的模型
+            'prompt' => $prompt,
+            'stream' => false,
+        ]);
+
+        $raw = trim($resp->json('response', ''));
+
+        if ($needPhonetic) {
+            $parsed = json_decode($raw, true);
+            return response()->json([
+                'translation' => $parsed['translation'] ?? $raw,
+                'phonetic' => $parsed['phonetic'] ?? null,
+            ]);
+        }
+
+        return response()->json([
+            'translation' => $raw,
+            'phonetic' => null,
+        ]);
     }
 }
 ```
 
 > 以上仅为参考骨架，实际 prompt、模型名、Ollama 调用方式请按你本地环境调整。
-> 整页翻译时一次请求可能包含多段文本（默认 20 段/批），建议在 Laravel 里用 `foreach` 循环调用 Ollama，
-> 或者把 prompt 设计成一次性返回一个 JSON 数组，减少请求次数。
+> 因为整页翻译现在是**一次性的大字符串请求**（不再分批），要注意：
+> 1. Ollama 单次请求的超时时间要给够（插件默认 60 秒，可在设置页调整）；
+> 2. 如果页面正文特别长，可能超出模型的上下文长度，可以在 Laravel 这一层自己按 `\n` 再切分成多段分别调用 Ollama，
+>    最后按原顺序拼接成一个字符串返回给插件（插件本身不关心你后端内部是怎么处理的，只要最终返回一个 `translation` 字符串即可）。
 
 ## 目录结构
 
@@ -136,19 +123,20 @@ class TranslateController extends Controller
 cn-translator-extension/
 ├── manifest.json      # 插件清单（Manifest V3）
 ├── background.js      # 右键菜单 + 统一发起 API 请求
-├── content.js          # 整页翻译 / 选词翻译 / 音标弹层
-├── content.css         # 译文样式 & 弹层样式
-├── popup.html/.js      # 工具栏图标弹窗
-├── options.html/.js    # 设置页（接口地址、批量大小、并发数）
-└── icons/               # 插件图标
+├── content.js         # 整页文字提取 / 右侧翻译面板 / 选词翻译弹层
+├── content.css        # 面板样式 & 弹层样式
+├── popup.html/.js     # 工具栏图标弹窗
+├── options.html/.js   # 设置页（接口地址、超时时间）
+└── icons/             # 插件图标
 ```
 
 ## 可以按需调整的地方
 
-- **整页翻译的取词范围**：`content.js` 里的 `BLOCK_TAGS` 定义了哪些标签会被当作一段来翻译（`p`、`li`、`h1-h6` 等），
-  如果某些网站正文用的是 `div` 直接包文字，可以按需把 `DIV` 加进去，但要小心避免重复翻译布局容器。
-- **并发数 / 批量大小**：本地跑 Ollama 建议 `concurrency=1`，避免同时发多个请求把模型挤爆；
-  如果你的 Laravel 后端做了排队 / 只用 CPU，也建议保守一些。
-- **译文样式**：修改 `content.css` 里 `.cn-translator-inserted` 即可改变译文的颜色、字体等。
+- **整页翻译的取词范围**：`content.js` 里的 `BLOCK_TAGS` 定义了哪些标签会被当作一段来提取
+  （`p`、`li`、`h1-h6` 等），如果某些网站正文用的是 `div` 直接包文字，可以按需把 `DIV` 加进去，
+  但要小心避免把布局容器的文字重复提取。
+- **右侧面板样式 / 宽度**：修改 `content.css` 里 `.cn-translator-sidebar` 相关样式即可。
 - **音标展示规则**：目前判定“单词/短语”的逻辑是「选中文字按空格分词 ≤ 4 个词」，在 `content.js` 的
   `isLikelyWordOrShortPhrase` 里可以调整。
+- **请求超时时间**：整页翻译现在是一次性大字符串请求，如果你的本地模型比较慢，
+  建议在「设置」页把超时时间调大一些。

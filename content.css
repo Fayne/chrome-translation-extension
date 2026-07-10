@@ -1,15 +1,3 @@
-.cn-translator-inserted {
-  color: #1a56db;
-  background: #eff6ff;
-  border-left: 3px solid #2563eb;
-  padding: 4px 8px;
-  margin: 4px 0;
-  font-size: 0.95em;
-  line-height: 1.6;
-  border-radius: 4px;
-  font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-}
-
 .cn-translator-popup {
   position: absolute;
   z-index: 2147483647;
@@ -75,16 +63,73 @@
   font-size: 13px;
 }
 
-.cn-translator-status-badge {
+/* ---------- 右侧整页翻译面板 ---------- */
+.cn-translator-sidebar {
   position: fixed;
-  bottom: 20px;
-  right: 20px;
+  top: 0;
+  right: 0;
+  height: 100vh;
+  width: 400px;
+  max-width: 92vw;
+  background: #ffffff;
+  color: #111827;
+  box-shadow: -4px 0 24px rgba(0, 0, 0, 0.18);
   z-index: 2147483647;
-  background: #111827;
-  color: #fff;
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 13px;
+  display: flex;
+  flex-direction: column;
   font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  transform: translateX(100%);
+  transition: transform 0.25s ease;
+}
+
+.cn-translator-sidebar.cn-translator-sidebar-open {
+  transform: translateX(0);
+}
+
+.cn-translator-sidebar-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cn-translator-sidebar-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  line-height: 1;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.cn-translator-sidebar-close:hover {
+  color: #374151;
+}
+
+.cn-translator-sidebar-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 18px 40px;
+}
+
+.cn-translator-sidebar-text {
+  font-size: 14.5px;
+  line-height: 1.9;
+  color: #1f2937;
+  white-space: normal;
+}
+
+.cn-translator-sidebar-loading,
+.cn-translator-sidebar-error {
+  font-size: 13.5px;
+  color: #6b7280;
+  padding-top: 8px;
+}
+
+.cn-translator-sidebar-error {
+  color: #dc2626;
 }

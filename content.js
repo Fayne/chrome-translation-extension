@@ -1,8 +1,8 @@
 // content.js —— 注入到每个页面
 // 功能：
-//  1. 整页翻译（把可见的“叶子块级元素”文本收集起来分批发给后台翻译，插入中文译文）
+//  1. 整页翻译：提取纯文字（按可视段落用换行符拼接成一个字符串），一次性发给后端翻译，
+//     结果在右侧翻译面板里展示，不回填到原 DOM 里
 //  2. 选中文字后右键翻译，弹出小卡片显示：原文 / 译文 / 音标
-//  3. 一键切换显示/隐藏原文
 
 (() => {
   if (window.__cnTranslatorInjected) return;
@@ -17,20 +17,22 @@
     "SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT",
     "OPTION", "CODE", "PRE", "SVG", "CANVAS", "IFRAME"
   ]);
-  const TRANSLATED_ATTR = "data-cn-translated";
-  const TRANSLATION_CLASS = "cn-translator-inserted";
-
-  let pageTranslated = false;
-  let originalHidden = false;
 
   // ---------- 与 background 通信 ----------
-  function apiTranslate(items, reqType, needPhonetic) {
+  // text 是一个纯字符串（选词翻译时是选中内容；整页翻译时是拼接好的一整段文字）
+  function apiTranslate(text, reqType, needPhonetic) {
     return chrome.runtime.sendMessage({
       type: "CN_API_TRANSLATE",
-      items,
+      text,
       reqType,
       needPhonetic
     });
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement("div");
+    div.textContent = str;
+    return div.innerHTML;
   }
 
   // ---------- 选词翻译弹层 ----------
@@ -112,28 +114,22 @@
     const popup = showSelectionPopup(trimmed, "loading");
     const needPhonetic = isLikelyWordOrShortPhrase(trimmed);
 
-    const resp = await apiTranslate([{ text: trimmed }], "selection", needPhonetic);
+    const resp = await apiTranslate(trimmed, "selection", needPhonetic);
     if (!resp || !resp.ok) {
       renderSelectionResult(popup, null, (resp && resp.error) || "未知错误，请检查本地翻译服务是否启动、以及“选项”里的接口地址是否正确。");
       return;
     }
-    renderSelectionResult(popup, resp.results[0] || { text: trimmed, translation: "" }, null);
+    renderSelectionResult(popup, { text: trimmed, translation: resp.translation, phonetic: resp.phonetic }, null);
   }
 
-  // 点击页面其他地方时关闭弹层
+  // 点击页面其他地方时关闭选词弹层
   document.addEventListener("mousedown", (e) => {
     if (selectionPopup && !selectionPopup.contains(e.target)) {
       removeSelectionPopup();
     }
   });
 
-  function escapeHtml(str) {
-    const div = document.createElement("div");
-    div.textContent = str;
-    return div.innerHTML;
-  }
-
-  // ---------- 整页翻译 ----------
+  // ---------- 提取整页纯文字 ----------
   function isVisible(el) {
     if (!(el instanceof Element)) return false;
     const style = window.getComputedStyle(el);
@@ -141,13 +137,16 @@
     return true;
   }
 
+  // 收集“叶子块级元素”（不再包含其他块级/跳过标签的 p / li / h1-h6 等），
+  // 目的只是为了拿到一份干净的、按阅读顺序排列的纯文字段落列表
   function collectLeafBlocks(root) {
     const result = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
       acceptNode(node) {
         if (SKIP_TAGS.has(node.tagName)) return NodeFilter.FILTER_REJECT;
-        if (node.hasAttribute && node.hasAttribute(TRANSLATED_ATTR)) return NodeFilter.FILTER_REJECT;
-        if (node.classList && node.classList.contains(TRANSLATION_CLASS)) return NodeFilter.FILTER_REJECT;
+        if (node.classList && node.classList.contains("cn-translator-sidebar")) {
+          return NodeFilter.FILTER_REJECT;
+        }
         return NodeFilter.FILTER_ACCEPT;
       }
     });
@@ -160,7 +159,7 @@
         );
         const text = (node.textContent || "").trim();
         if (!hasBlockChild && text.length > 1 && !/^[\d\s\W]+$/.test(text)) {
-          result.push(node);
+          result.push(text);
         }
       }
       node = walker.nextNode();
@@ -168,100 +167,91 @@
     return result;
   }
 
-  function chunkBlocks(blocks, batchSize) {
-    const chunks = [];
-    let current = [];
-    let currentLen = 0;
-    for (const el of blocks) {
-      const text = el.textContent.trim();
-      current.push(el);
-      currentLen += text.length;
-      if (current.length >= batchSize || currentLen > 2000) {
-        chunks.push(current);
-        current = [];
-        currentLen = 0;
-      }
-    }
-    if (current.length) chunks.push(current);
-    return chunks;
+  // 提取纯文字：不带任何 HTML 标签，段落之间用换行符分隔，最终合并成一个字符串
+  function extractPageText() {
+    const paragraphs = collectLeafBlocks(document.body);
+    // 去掉连续重复的段落（有些网站同一段文字会在骨架屏/隐藏节点里重复出现）
+    const deduped = paragraphs.filter((p, i) => p !== paragraphs[i - 1]);
+    return deduped.join("\n");
   }
 
-  function insertTranslation(el, translation) {
-    if (!translation) return;
-    el.setAttribute(TRANSLATED_ATTR, "1");
-    const div = document.createElement("div");
-    div.className = TRANSLATION_CLASS;
-    div.textContent = translation;
-    el.insertAdjacentElement("afterend", div);
+  // ---------- 右侧翻译面板 ----------
+  let sidebarEl = null;
+  let cachedTranslation = null;
+
+  function ensureSidebar() {
+    if (sidebarEl) return sidebarEl;
+    const panel = document.createElement("div");
+    panel.className = "cn-translator-sidebar";
+    panel.innerHTML = `
+      <div class="cn-translator-sidebar-header">
+        <span>整页翻译</span>
+        <button class="cn-translator-sidebar-close" title="关闭">×</button>
+      </div>
+      <div class="cn-translator-sidebar-body"></div>
+    `;
+    document.body.appendChild(panel);
+    panel.querySelector(".cn-translator-sidebar-close").addEventListener("click", closeSidebar);
+    sidebarEl = panel;
+    return panel;
   }
 
-  async function runPool(tasks, concurrency) {
-    let idx = 0;
-    const workers = new Array(Math.max(1, concurrency)).fill(null).map(async () => {
-      while (idx < tasks.length) {
-        const current = idx++;
-        await tasks[current]();
-      }
-    });
-    await Promise.all(workers);
+  function openSidebar() {
+    const panel = ensureSidebar();
+    requestAnimationFrame(() => panel.classList.add("cn-translator-sidebar-open"));
   }
 
-  let pageStatusBadge = null;
-  function showStatusBadge(text) {
-    if (!pageStatusBadge) {
-      pageStatusBadge = document.createElement("div");
-      pageStatusBadge.className = "cn-translator-status-badge";
-      document.body.appendChild(pageStatusBadge);
-    }
-    pageStatusBadge.textContent = text;
-    pageStatusBadge.style.display = "block";
+  function closeSidebar() {
+    if (!sidebarEl) return;
+    sidebarEl.classList.remove("cn-translator-sidebar-open");
+    const el = sidebarEl;
+    sidebarEl = null;
+    setTimeout(() => el.remove(), 250);
   }
-  function hideStatusBadge() {
-    if (pageStatusBadge) pageStatusBadge.style.display = "none";
+
+  function setSidebarBody(html) {
+    const panel = ensureSidebar();
+    panel.querySelector(".cn-translator-sidebar-body").innerHTML = html;
+  }
+
+  function renderTranslationText(text) {
+    return `<div class="cn-translator-sidebar-text">${escapeHtml(text).replace(/\n/g, "<br>")}</div>`;
   }
 
   async function translateWholePage() {
-    if (pageTranslated) return;
-    pageTranslated = true;
+    openSidebar();
+    setSidebarBody(`<div class="cn-translator-sidebar-loading">正在提取正文并翻译…</div>`);
 
-    const cfg = await chrome.runtime.sendMessage({ type: "CN_GET_CONFIG" });
-    const batchSize = (cfg && cfg.batchSize) || 20;
-    const concurrency = (cfg && cfg.concurrency) || 1;
-
-    const blocks = collectLeafBlocks(document.body);
-    if (blocks.length === 0) {
-      hideStatusBadge();
+    const text = extractPageText();
+    if (!text) {
+      setSidebarBody(`<div class="cn-translator-sidebar-error">未能在这个页面提取到正文文字。</div>`);
       return;
     }
-    const chunks = chunkBlocks(blocks, batchSize);
 
-    let done = 0;
-    showStatusBadge(`翻译中… 0/${chunks.length} 批`);
+    // 整页只发一次请求：text 是用换行符拼接好的整段纯文字，不再拆分成数组
+    const resp = await apiTranslate(text, "page", false);
 
-    const tasks = chunks.map((chunkEls) => async () => {
-      const items = chunkEls.map((el) => ({ text: el.textContent.trim() }));
-      const resp = await apiTranslate(items, "page", false);
-      done += 1;
-      showStatusBadge(`翻译中… ${done}/${chunks.length} 批`);
-      if (resp && resp.ok) {
-        resp.results.forEach((r, i) => {
-          insertTranslation(chunkEls[i], r.translation);
-        });
-      } else {
-        console.warn("[网页译中] 批量翻译失败：", resp && resp.error);
-      }
-    });
+    if (!resp || !resp.ok) {
+      setSidebarBody(
+        `<div class="cn-translator-sidebar-error">翻译失败：${escapeHtml((resp && resp.error) || "未知错误")}</div>`
+      );
+      return;
+    }
 
-    await runPool(tasks, concurrency);
-    showStatusBadge("翻译完成 ✓");
-    setTimeout(hideStatusBadge, 2000);
+    const translation = resp.translation || "";
+    cachedTranslation = translation;
+    setSidebarBody(renderTranslationText(translation));
   }
 
-  function toggleOriginalVisibility() {
-    originalHidden = !originalHidden;
-    document.querySelectorAll(`[${TRANSLATED_ATTR}]`).forEach((el) => {
-      el.style.display = originalHidden ? "none" : "";
-    });
+  function toggleSidebar() {
+    if (sidebarEl) {
+      closeSidebar();
+    } else if (cachedTranslation) {
+      openSidebar();
+      setSidebarBody(renderTranslationText(cachedTranslation));
+    } else {
+      translateWholePage();
+    }
   }
 
   // ---------- 接收来自 background / popup 的消息 ----------
@@ -271,10 +261,8 @@
       translateSelectionText(text);
     } else if (msg.type === "CN_TRANSLATE_PAGE") {
       translateWholePage();
-    } else if (msg.type === "CN_TOGGLE_ORIGINAL") {
-      toggleOriginalVisibility();
-    } else if (msg.type === "CN_GET_PAGE_STATE") {
-      sendResponse({ pageTranslated, originalHidden });
+    } else if (msg.type === "CN_TOGGLE_SIDEBAR") {
+      toggleSidebar();
     }
   });
 })();

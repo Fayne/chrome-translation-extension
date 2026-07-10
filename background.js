@@ -5,12 +5,8 @@
 const DEFAULT_CONFIG = {
   // 你本地 Laravel + Herd 的翻译接口地址，按需在“选项”页里修改
   apiUrl: "https://laravel13.test/api/translate",
-  // 页面批量翻译时，同一时刻允许多少个请求并发（Ollama 一般建议 1，避免把本地模型打满）
-  concurrency: 1,
-  // 每次请求最多打包多少段文本
-  batchSize: 20,
-  // 请求超时时间（毫秒）
-  timeoutMs: 30000
+  // 请求超时时间（毫秒）—— 整页翻译是一次性的大字符串，模型可能需要更长时间，可适当调大
+  timeoutMs: 60000
 };
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -20,7 +16,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
   chrome.contextMenus.create({
     id: "translate-selection",
-    title: '翻译 "%s" 并显示音标',
+    title: '翻译 "%s"',
     contexts: ["selection"]
   });
 
@@ -31,8 +27,8 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 
   chrome.contextMenus.create({
-    id: "toggle-original",
-    title: "切换显示 / 隐藏原文",
+    id: "toggle-sidebar",
+    title: "显示 / 隐藏翻译面板",
     contexts: ["page", "selection", "link", "image"]
   });
 });
@@ -47,13 +43,17 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     });
   } else if (info.menuItemId === "translate-page") {
     chrome.tabs.sendMessage(tab.id, { type: "CN_TRANSLATE_PAGE" });
-  } else if (info.menuItemId === "toggle-original") {
-    chrome.tabs.sendMessage(tab.id, { type: "CN_TOGGLE_ORIGINAL" });
+  } else if (info.menuItemId === "toggle-sidebar") {
+    chrome.tabs.sendMessage(tab.id, { type: "CN_TOGGLE_SIDEBAR" });
   }
 });
 
 // 统一的翻译请求函数：调用本地 Laravel API
-async function requestTranslate(items, options = {}) {
+// text 始终是「一个纯字符串」：
+//   - type === "selection" 时，是选中的原文（可能是一个词、一句话）
+//   - type === "page" 时，是整页所有段落用 \n 拼接成的一整段文本
+// 期望后端返回： { translation: "...", phonetic: "..."（可选，仅 selection 且是单词/短语时才需要） }
+async function requestTranslate(text, options = {}) {
   const cfg = await new Promise((resolve) =>
     chrome.storage.sync.get(DEFAULT_CONFIG, resolve)
   );
@@ -66,7 +66,7 @@ async function requestTranslate(items, options = {}) {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify({
-        items, // [{ text: "..." }, ...]
+        text,
         type: options.type || "page", // "page" | "selection"
         needPhonetic: !!options.needPhonetic,
         target: "zh-CN"
@@ -82,11 +82,10 @@ async function requestTranslate(items, options = {}) {
     }
 
     const data = await res.json();
-    // 期望后端返回结构： { results: [ { text, translation, phonetic }, ... ] }
-    if (!data || !Array.isArray(data.results)) {
-      throw new Error("接口返回格式不正确，期望 { results: [...] }");
+    if (!data || typeof data.translation !== "string") {
+      throw new Error('接口返回格式不正确，期望 { "translation": "..." }');
     }
-    return { ok: true, results: data.results };
+    return { ok: true, translation: data.translation, phonetic: data.phonetic || null };
   } catch (err) {
     clearTimeout(timer);
     return { ok: false, error: err.message || String(err) };
@@ -95,7 +94,7 @@ async function requestTranslate(items, options = {}) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "CN_API_TRANSLATE") {
-    requestTranslate(msg.items, {
+    requestTranslate(msg.text, {
       type: msg.reqType,
       needPhonetic: msg.needPhonetic
     }).then(sendResponse);
