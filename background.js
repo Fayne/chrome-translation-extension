@@ -6,7 +6,9 @@ const DEFAULT_CONFIG = {
   // 你本地 Laravel + Herd 的翻译接口地址，按需在“选项”页里修改
   apiUrl: "https://laravel13.test/api/translate",
   // 请求超时时间（毫秒）—— 整页翻译是一次性的大字符串，模型可能需要更长时间，可适当调大
-  timeoutMs: 60000
+  timeoutMs: 60000,
+  // 朗读发音口音："en-GB" 英式 | "en-US" 美式，默认英式
+  accent: "en-GB"
 };
 
 chrome.runtime.onInstalled.addListener(() => {

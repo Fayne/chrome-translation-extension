@@ -43,6 +43,9 @@
       selectionPopup.remove();
       selectionPopup = null;
     }
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
   }
 
   function isLikelyWordOrShortPhrase(text) {
@@ -82,6 +85,22 @@
     return popup;
   }
 
+  const SPEAKER_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+
+  // 用浏览器自带的 Web Speech API 朗读，不需要经过后端
+  function speakText(text, lang) {
+    try {
+      if (!("speechSynthesis" in window) || !text) return;
+      window.speechSynthesis.cancel(); // 打断上一次还没读完的朗读
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = lang || "en-GB";
+      utterance.rate = 0.95;
+      window.speechSynthesis.speak(utterance);
+    } catch (e) {
+      console.warn("[网页译中] 朗读失败：", e);
+    }
+  }
+
   function renderSelectionResult(popup, item, error) {
     if (!popup || !popup.isConnected) return;
     if (error) {
@@ -93,7 +112,10 @@
       `;
     } else {
       const phoneticHtml = item.phonetic
-        ? `<div class="cn-translator-phonetic">/${escapeHtml(item.phonetic)}/</div>`
+        ? `<div class="cn-translator-phonetic-row">
+             <span class="cn-translator-phonetic">/${escapeHtml(item.phonetic)}/</span>
+             <button class="cn-translator-speak-btn" title="朗读">${SPEAKER_SVG}</button>
+           </div>`
         : "";
       popup.innerHTML = `
         <div class="cn-translator-popup-header">
@@ -103,6 +125,10 @@
         ${phoneticHtml}
         <div class="cn-translator-body cn-translator-translation">${escapeHtml(item.translation || "")}</div>
       `;
+      popup.querySelector(".cn-translator-speak-btn")?.addEventListener("click", async () => {
+        const cfg = await chrome.runtime.sendMessage({ type: "CN_GET_CONFIG" });
+        speakText(item.text, (cfg && cfg.accent) || "en-GB");
+      });
     }
     popup.querySelector(".cn-translator-close")?.addEventListener("click", removeSelectionPopup);
   }

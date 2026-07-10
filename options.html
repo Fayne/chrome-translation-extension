@@ -48,6 +48,22 @@
     font-size: 13px;
     color: #16a34a;
   }
+  .radio-group {
+    display: flex;
+    gap: 20px;
+  }
+  .radio-group label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 400;
+    margin: 0;
+    cursor: pointer;
+  }
+  .radio-group input {
+    margin: 0;
+  }
   pre {
     background: #f3f4f6;
     padding: 12px;
@@ -71,6 +87,15 @@
   <input type="number" id="timeoutMs" min="1000" step="1000" />
   <div class="hint">
     整页翻译是一次性把全文发过去，模型处理时间可能比较长，建议设置得宽松一些（比如 60000 = 60 秒）。
+  </div>
+
+  <label>朗读发音口音</label>
+  <div class="radio-group">
+    <label><input type="radio" name="accent" value="en-GB" /> 英式</label>
+    <label><input type="radio" name="accent" value="en-US" /> 美式</label>
+  </div>
+  <div class="hint">
+    点击音标旁的喇叭图标朗读单词时使用的口音，默认英式。
   </div>
 
   <button id="save">保存</button>
