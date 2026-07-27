@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "翻译成中文",
+  "name": "网页翻译",
   "version": "1.0.0",
-  "description": "整页翻译成中文，或选中文字后右键翻译并显示英语音标。",
+  "description": "中英双向翻译：整页翻译，或选中文字后右键翻译并显示音标；可在设置里选择本地 Ollama 模型。",
   "permissions": ["contextMenus", "storage", "activeTab", "scripting"],
   "host_permissions": ["<all_urls>"],
   "background": {

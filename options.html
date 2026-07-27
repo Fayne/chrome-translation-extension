@@ -64,6 +64,33 @@
   .radio-group input {
     margin: 0;
   }
+  select {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+    box-sizing: border-box;
+    background: #fff;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .row select { flex: 1; }
+  .row button.secondary {
+    margin-top: 0;
+    background: #fff;
+    color: #374151;
+    border: 1px solid #d1d5db;
+    white-space: nowrap;
+  }
+  .row button.secondary:hover { background: #f3f4f6; }
+  #modelStatus {
+    font-size: 12px;
+    margin-top: 4px;
+  }
   pre {
     background: #f3f4f6;
     padding: 12px;
@@ -98,6 +125,32 @@
     点击音标旁的喇叭图标朗读单词时使用的口音，默认英式。
   </div>
 
+  <label>翻译方向</label>
+  <div class="radio-group">
+    <label><input type="radio" name="direction" value="auto" /> 自动检测</label>
+    <label><input type="radio" name="direction" value="en2zh" /> 英译中</label>
+    <label><input type="radio" name="direction" value="zh2en" /> 中译英</label>
+  </div>
+  <div class="hint">
+    “自动检测”会根据原文里中/英文字符的比例判断翻译方向；也可以在弹出窗口里临时切换。
+  </div>
+
+  <label for="ollamaUrl">Ollama 服务地址</label>
+  <input type="text" id="ollamaUrl" placeholder="http://127.0.0.1:11434" />
+  <div class="hint">
+    用于拉取本机已安装的模型列表，一般不需要修改。
+  </div>
+
+  <label for="model">翻译使用的 Ollama 模型</label>
+  <div class="row">
+    <select id="model"></select>
+    <button type="button" class="secondary" id="refreshModels">刷新列表</button>
+  </div>
+  <div id="modelStatus" class="hint"></div>
+  <div class="hint">
+    插件会把选中的模型名作为 <code>model</code> 字段一起发给后端接口，由后端决定实际调用 Ollama 的哪个模型。
+  </div>
+
   <button id="save">保存</button>
   <span id="status"></span>
 
@@ -107,7 +160,9 @@
 {
   "text": "整页正文按段落用换行符拼接成的一整段文字，或者选中的一小段文字",
   "type": "page" | "selection",
-  "target": "zh-CN"
+  "source": "en" | "zh-CN",
+  "target": "zh-CN" | "en",
+  "model": "qwen2.5:7b"   // 选中的 Ollama 模型名，后端未设置模型选择时可忽略此字段
 }</pre>
   <p class="hint">期望的响应格式（同样只是一个字符串，不需要按段落拆开返回）：</p>
   <pre>{

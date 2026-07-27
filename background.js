@@ -8,8 +8,31 @@ const DEFAULT_CONFIG = {
   // 请求超时时间（毫秒）—— 整页翻译是一次性的大字符串，模型可能需要更长时间，可适当调大
   timeoutMs: 60000,
   // 朗读发音口音："en-GB" 英式 | "en-US" 美式，默认英式
-  accent: "en-GB"
+  accent: "en-GB",
+  // Ollama 服务地址，仅用于在“选项”页拉取可用模型列表
+  ollamaUrl: "http://127.0.0.1:11434",
+  // 当前选中的 Ollama 模型名（例如 qwen2.5:7b），会作为 model 字段一起发给后端
+  model: "",
+  // 翻译方向："auto" 自动检测 | "en2zh" 英译中 | "zh2en" 中译英
+  direction: "auto"
 };
+
+// 简单判断一段文字是否以中文为主，用于 direction === "auto" 时决定翻译方向
+function isMostlyChinese(text) {
+  const chineseChars = (text.match(/[\u4e00-\u9fff]/g) || []).length;
+  const letterChars = (text.match(/[a-zA-Z]/g) || []).length;
+  return chineseChars > letterChars;
+}
+
+// 根据配置里的 direction 和实际文本内容，得出 source / target 语言代码
+function resolveLangPair(text, direction) {
+  if (direction === "zh2en") return { source: "zh-CN", target: "en" };
+  if (direction === "en2zh") return { source: "en", target: "zh-CN" };
+  // auto：按文本内容自动判断
+  return isMostlyChinese(text)
+    ? { source: "zh-CN", target: "en" }
+    : { source: "en", target: "zh-CN" };
+}
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.sync.get(DEFAULT_CONFIG, (cfg) => {
@@ -24,7 +47,7 @@ chrome.runtime.onInstalled.addListener(() => {
 
   chrome.contextMenus.create({
     id: "translate-page",
-    title: "翻译整个页面为中文",
+    title: "翻译整个页面（按当前方向设置）",
     contexts: ["page", "selection", "link", "image"]
   });
 
@@ -60,6 +83,8 @@ async function requestTranslate(text, options = {}) {
     chrome.storage.sync.get(DEFAULT_CONFIG, resolve)
   );
 
+  const { source, target } = resolveLangPair(text, cfg.direction || "auto");
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), cfg.timeoutMs);
 
@@ -70,7 +95,9 @@ async function requestTranslate(text, options = {}) {
       body: JSON.stringify({
         text,
         type: options.type || "page", // "page" | "selection"
-        target: "zh-CN"
+        source,
+        target,
+        model: cfg.model || undefined // Ollama 模型名，后端可据此决定调用哪个模型
       }),
       signal: controller.signal
     });
@@ -105,4 +132,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     chrome.storage.sync.get(DEFAULT_CONFIG, (cfg) => sendResponse(cfg));
     return true;
   }
+
+  if (msg.type === "CN_LIST_OLLAMA_MODELS") {
+    fetchOllamaModels(msg.ollamaUrl).then(sendResponse);
+    return true; // 异步响应
+  }
 });
+
+// 直接向本机 Ollama 服务请求模型列表（GET /api/tags），用于“选项”页里的下拉刷新
+async function fetchOllamaModels(ollamaUrl) {
+  try {
+    const base = (ollamaUrl || "http://127.0.0.1:11434").replace(/\/+$/, "");
+    const res = await fetch(`${base}/api/tags`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const models = (data.models || []).map((m) => m.name).filter(Boolean);
+    return { ok: true, models };
+  } catch (err) {
+    return { ok: false, error: err.message || String(err) };
+  }
+}

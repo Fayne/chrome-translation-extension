@@ -10,8 +10,11 @@
   - 右键 → `翻译整个页面为中文`：提取页面纯文字（不含 HTML 标签，段落间用换行符拼接成**一整个字符串**），
     一次性发给后端翻译，翻译结果显示在**右侧翻译面板**里，不会改动原网页的 DOM 结构
   - 右键 → `显示 / 隐藏翻译面板`：翻译过一次之后，可以直接开关这个面板（不会重复请求）
-- 🧩 **工具栏图标弹窗**：点击图标也可以直接翻译本页 / 切换翻译面板
-- ⚙️ **设置页**：配置你本地 Laravel 接口地址、请求超时时间
+- 🧩 **工具栏图标弹窗**：点击图标也可以直接翻译本页 / 切换翻译面板，还能快捷切换翻译方向（自动 / 英→中 / 中→英）
+- 🔄 **中英双向翻译**：不用装两个插件，一个方向配置搞定。`auto` 模式会按原文里中/英文字符比例自动判断
+- 🧠 **可选 Ollama 模型**：设置页会自动拉取本机 Ollama 已安装的模型列表，选中的模型名会作为 `model` 字段
+  一起发给后端，方便你在后端按需路由到不同模型
+- ⚙️ **设置页**：配置你本地 Laravel 接口地址、请求超时时间、Ollama 模型、翻译方向
 
 ## 安装（开发者模式加载）
 
@@ -35,13 +38,19 @@ Content-Type: application/json
 {
   "text": "第一段正文...\n第二段正文...\n第三段正文...",
   "type": "page",        // "page"（整页） 或 "selection"（选词）
-  "target": "zh-CN"
+  "source": "en",        // "en" 或 "zh-CN"，插件根据「翻译方向」设置自动算出
+  "target": "zh-CN",     // 与 source 相反
+  "model": "qwen2.5:7b"  // 用户在设置页选中的 Ollama 模型名；未选择时可能不存在该字段
 }
 ```
 
 - `type: "page"` 时，`text` 是插件按可视段落（p / li / h1-h6 / td 等）提取出来的纯文字，
   段落之间用 `\n` 分隔，已经去除了所有 HTML 标签，也去掉了明显重复的段落。
 - `type: "selection"` 时，`text` 就是用户选中的原文（一个词、一句话，或一段话）。
+- `source` / `target`：翻译方向由插件设置页 / 弹窗里的「自动 / 英→中 / 中→英」决定。
+  `auto` 模式下插件会按原文中中文字符与英文字母的数量对比，自行判断该往哪个方向翻。
+- `model`：用户在设置页从本机 Ollama 拉取的模型列表里选的模型名，后端可以直接用它调用
+  `http://localhost:11434/api/generate` 里的 `model` 参数；如果用户没选，该字段会是空字符串。
 
 **响应**（你的服务 → 插件）—— 同样只需要返回**一个字符串**，不需要按段落拆开返回：
 
@@ -73,19 +82,24 @@ class TranslateController extends Controller
     public function translate(Request $request)
     {
         $text = (string) $request->input('text', '');
+        $source = (string) $request->input('source', 'en');
+        $target = (string) $request->input('target', 'zh-CN');
+        $model = (string) $request->input('model', '') ?: 'qwen2.5:7b'; // 插件没传就用默认模型
 
         if ($text === '') {
             return response()->json(['translation' => '', 'phonetic' => null]);
         }
 
+        $targetLabel = $target === 'zh-CN' ? '简体中文' : '英文';
+
         $prompt = $needPhonetic
-            ? "请把下面的英文翻译成中文，并给出国际音标（IPA，不含斜杠）。"
+            ? "请把下面的内容从 {$source} 翻译成{$targetLabel}，并给出国际音标（IPA，不含斜杠）。"
               . "只返回 JSON，格式为 {\"translation\":\"...\",\"phonetic\":\"...\"}，不要多余文字。\n\n{$text}"
-            : "请把下面的内容翻译成简体中文。如果原文本身按行分了多段（用换行符分隔），"
+            : "请把下面的内容从 {$source} 翻译成{$targetLabel}。如果原文本身按行分了多段（用换行符分隔），"
               . "请保持同样的换行结构逐段翻译后再拼接返回，不要合并成一段。只返回翻译结果本身，不要解释、不要加引号。\n\n{$text}";
 
         $resp = Http::timeout(120)->post('http://localhost:11434/api/generate', [
-            'model' => 'qwen2.5:7b', // 换成你本地拉取的模型
+            'model' => $model, // 直接用插件传来的模型名，用户可在设置页里切换
             'prompt' => $prompt,
             'stream' => false,
         ]);
@@ -123,7 +137,7 @@ cn-translator-extension/
 ├── content.js         # 整页文字提取 / 右侧翻译面板 / 选词翻译弹层
 ├── content.css        # 面板样式 & 弹层样式
 ├── popup.html/.js     # 工具栏图标弹窗
-├── options.html/.js   # 设置页（接口地址、超时时间）
+├── options.html/.js   # 设置页（接口地址、超时时间、Ollama 模型、翻译方向）
 └── icons/             # 插件图标
 ```
 

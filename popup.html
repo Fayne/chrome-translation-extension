@@ -39,16 +39,42 @@
     line-height: 1.5;
   }
   a { color: #2563eb; text-decoration: none; }
+  .seg {
+    display: flex;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .seg button {
+    flex: 1;
+    margin: 0;
+    border: none;
+    border-radius: 0;
+    background: #f9fafb;
+    font-size: 12px;
+    padding: 7px 0;
+  }
+  .seg button + button { border-left: 1px solid #d1d5db; }
+  .seg button.active {
+    background: #2563eb;
+    color: #fff;
+  }
 </style>
 </head>
 <body>
   <h1>网页译中</h1>
-  <button class="primary" id="btn-translate-page">翻译本页为中文</button>
+  <div class="seg" id="direction-seg">
+    <button data-value="auto">自动</button>
+    <button data-value="en2zh">英→中</button>
+    <button data-value="zh2en">中→英</button>
+  </div>
+  <button class="primary" id="btn-translate-page">翻译本页</button>
   <button id="btn-toggle-sidebar">显示 / 隐藏翻译面板</button>
   <div class="tip">
-    选中文字后右键即可翻译并显示音标。<br />
+    选中文字后右键即可翻译并显示音标（按上面选择的方向翻译）。<br />
     整页翻译结果会出现在页面右侧面板中。<br />
-    <a href="#" id="open-options">设置本地翻译接口地址</a>
+    <a href="#" id="open-options">设置接口地址 / 选择模型</a>
   </div>
   <script src="popup.js"></script>
 </body>
