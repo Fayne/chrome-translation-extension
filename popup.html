@@ -2,10 +2,10 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8" />
-<title>网页译中</title>
+<title>翻译</title>
 <style>
   body {
-    width: 240px;
+    width: 300px;
     margin: 0;
     padding: 14px;
     font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -32,6 +32,11 @@
     border-color: #2563eb;
   }
   button.primary:hover { background: #1d4ed8; }
+  button.primary:disabled {
+    background: #93c5fd;
+    border-color: #93c5fd;
+    cursor: default;
+  }
   .tip {
     font-size: 12px;
     color: #6b7280;
@@ -60,10 +65,66 @@
     background: #2563eb;
     color: #fff;
   }
+  .divider {
+    border: none;
+    border-top: 1px solid #e5e7eb;
+    margin: 12px 0;
+  }
+  .section-title {
+    font-size: 12px;
+    color: #6b7280;
+    margin-bottom: 6px;
+  }
+  textarea#manual-input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 64px;
+    max-height: 160px;
+    resize: vertical;
+    padding: 8px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13px;
+    font-family: inherit;
+    margin-bottom: 8px;
+  }
+  textarea#manual-input:focus {
+    outline: none;
+    border-color: #2563eb;
+  }
+  .manual-result {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .manual-result.loading { color: #6b7280; }
+  .manual-result.error { color: #dc2626; }
+  .manual-phonetic {
+    color: #6b7280;
+    font-size: 12px;
+    margin-bottom: 4px;
+  }
+  .manual-translation-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .speak-btn {
+    border: none;
+    background: none;
+    padding: 2px;
+    margin: 0;
+    width: auto;
+    cursor: pointer;
+    color: #6b7280;
+    flex-shrink: 0;
+  }
+  .speak-btn:hover { color: #2563eb; background: none; }
 </style>
 </head>
 <body>
-  <h1>网页译中</h1>
+  <h1>翻译</h1>
   <div class="seg" id="direction-seg">
     <button data-value="auto">自动</button>
     <button data-value="en2zh">英→中</button>
@@ -71,10 +132,18 @@
   </div>
   <button class="primary" id="btn-translate-page">翻译本页</button>
   <button id="btn-toggle-sidebar">显示 / 隐藏翻译面板</button>
+
+  <hr class="divider" />
+
+  <div class="section-title">直接输入文本翻译</div>
+  <textarea id="manual-input" placeholder="在此输入或粘贴要翻译的文本…（Ctrl/⌘ + Enter 翻译）"></textarea>
+  <button class="primary" id="btn-manual-translate">翻译文本</button>
+  <div id="manual-result"></div>
+
   <div class="tip">
-    选中文字后右键即可翻译并显示音标（按上面选择的方向翻译）。<br />
+    选中网页文字后右键即可翻译并显示音标（按上面选择的方向翻译）。<br />
     整页翻译结果会出现在页面右侧面板中。<br />
-    <a href="#" id="open-options">设置接口地址 / 选择模型</a>
+    <a href="#" id="open-options">设置</a>
   </div>
   <script src="popup.js"></script>
 </body>
