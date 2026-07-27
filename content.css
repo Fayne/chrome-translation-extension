@@ -76,6 +76,18 @@
   transform: scale(0.92);
 }
 
+.cn-translator-translation-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cn-translator-translation-row .cn-translator-translation {
+  flex: 1;
+}
+.cn-translator-translation-row .cn-translator-speak-btn {
+  margin-top: 1px;
+}
+
 .cn-translator-translation {
   color: #1a56db;
   font-weight: 500;

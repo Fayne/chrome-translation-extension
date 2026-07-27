@@ -110,23 +110,33 @@
         <div class="cn-translator-body cn-translator-error">翻译失败：${escapeHtml(error)}</div>
       `;
     } else {
+      // 原文是英文单词/短语时，后端可能返回音标 —— 这里朗读的是“原文”
       const phoneticHtml = item.phonetic
         ? `<div class="cn-translator-phonetic-row">
              <span class="cn-translator-phonetic">/${escapeHtml(item.phonetic)}/</span>
-             <button class="cn-translator-speak-btn" title="朗读">${SPEAKER_SVG}</button>
+             <button class="cn-translator-speak-btn cn-translator-speak-original-btn" title="朗读原文">${SPEAKER_SVG}</button>
            </div>`
         : "";
+      // 中译英时，译文本身就是英文 —— 这里加一个朗读按钮读“译文”
+      const showTranslationSpeaker = item.target === "en" && item.translation;
       popup.innerHTML = `
         <div class="cn-translator-popup-header">
           <span class="cn-translator-original">${escapeHtml(item.text || "")}</span>
           <button class="cn-translator-close">×</button>
         </div>
         ${phoneticHtml}
-        <div class="cn-translator-body cn-translator-translation">${escapeHtml(item.translation || "")}</div>
+        <div class="cn-translator-translation-row">
+          <div class="cn-translator-body cn-translator-translation">${escapeHtml(item.translation || "")}</div>
+          ${showTranslationSpeaker ? `<button class="cn-translator-speak-btn cn-translator-speak-translation-btn" title="朗读译文">${SPEAKER_SVG}</button>` : ""}
+        </div>
       `;
-      popup.querySelector(".cn-translator-speak-btn")?.addEventListener("click", async () => {
+      popup.querySelector(".cn-translator-speak-original-btn")?.addEventListener("click", async () => {
         const cfg = await chrome.runtime.sendMessage({ type: "CN_GET_CONFIG" });
         speakText(item.text, (cfg && cfg.accent) || "en-GB");
+      });
+      popup.querySelector(".cn-translator-speak-translation-btn")?.addEventListener("click", async () => {
+        const cfg = await chrome.runtime.sendMessage({ type: "CN_GET_CONFIG" });
+        speakText(item.translation, (cfg && cfg.accent) || "en-GB");
       });
     }
     popup.querySelector(".cn-translator-close")?.addEventListener("click", removeSelectionPopup);
@@ -142,7 +152,11 @@
       renderSelectionResult(popup, null, (resp && resp.error) || "未知错误，请检查本地翻译服务是否启动、以及“选项”里的接口地址是否正确。");
       return;
     }
-    renderSelectionResult(popup, { text: trimmed, translation: resp.translation, phonetic: resp.phonetic }, null);
+    renderSelectionResult(
+      popup,
+      { text: trimmed, translation: resp.translation, phonetic: resp.phonetic, target: resp.target },
+      null
+    );
   }
 
   // 点击页面其他地方时关闭选词弹层
