@@ -1,4 +1,5 @@
 const DEFAULT_DIRECTION = "auto";
+const DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434";
 
 function highlightActive(direction) {
   document.querySelectorAll("#direction-seg button").forEach((btn) => {
@@ -39,9 +40,85 @@ document.getElementById("open-options").addEventListener("click", (e) => {
   chrome.runtime.openOptionsPage();
 });
 
+// ---------- 模型选择 ----------
+
+const modelSelect = document.getElementById("model-select");
+const modelStatus = document.getElementById("model-status");
+const refreshModelBtn = document.getElementById("btn-refresh-model");
+
+function setModelStatus(text, isError) {
+  modelStatus.textContent = text || "";
+  modelStatus.classList.toggle("error", !!isError);
+}
+
+// 用当前已保存的 model 值先渲染一个选项，避免下拉框在拉取完成前是空的
+function renderModelOptions(models, selected) {
+  modelSelect.innerHTML = "";
+  const list = [...models];
+  if (selected && !list.includes(selected)) list.unshift(selected);
+
+  if (list.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "（未获取到模型，点击右侧刷新）";
+    modelSelect.appendChild(opt);
+    return;
+  }
+
+  for (const name of list) {
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.textContent = name;
+    if (name === selected) opt.selected = true;
+    modelSelect.appendChild(opt);
+  }
+}
+
+async function refreshModelList(selected) {
+  refreshModelBtn.disabled = true;
+  refreshModelBtn.classList.add("spinning");
+  setModelStatus("正在拉取模型列表…", false);
+
+  const cfg = await chrome.storage.sync.get({ ollamaUrl: DEFAULT_OLLAMA_URL });
+  const resp = await chrome.runtime.sendMessage({
+    type: "CN_LIST_OLLAMA_MODELS",
+    ollamaUrl: cfg.ollamaUrl,
+  });
+
+  refreshModelBtn.disabled = false;
+  refreshModelBtn.classList.remove("spinning");
+
+  if (!resp || !resp.ok) {
+    setModelStatus(`获取失败：${(resp && resp.error) || "未知错误"}`, true);
+    renderModelOptions([], selected);
+    return;
+  }
+
+  renderModelOptions(resp.models, selected);
+  setModelStatus(resp.models.length ? `已找到 ${resp.models.length} 个模型` : "未找到任何已安装的模型", !resp.models.length);
+}
+
+async function initModelSelect() {
+  const cfg = await chrome.storage.sync.get({ model: "" });
+  renderModelOptions(cfg.model ? [cfg.model] : [], cfg.model);
+  refreshModelList(cfg.model);
+}
+
+modelSelect.addEventListener("change", () => {
+  chrome.storage.sync.set({ model: modelSelect.value });
+});
+
+refreshModelBtn.addEventListener("click", () => {
+  refreshModelList(modelSelect.value);
+});
+
+initModelSelect();
+
 // ---------- 直接在 popup 里输入文本翻译 ----------
 
 const SPEAKER_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+const COPY_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const CHECK_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
 
 const manualInput = document.getElementById("manual-input");
 const manualBtn = document.getElementById("btn-manual-translate");
@@ -66,15 +143,28 @@ function speakText(text, lang) {
   }
 }
 
+// 结果渲染完之后加个 flash class 触发高亮动画，动画结束后自动移除（不影响常驻底色）
+function flashResultBox(box) {
+  box.classList.remove("flash");
+  // 强制 reflow，确保重新添加 class 时动画能再次触发
+  void box.offsetWidth;
+  box.classList.add("flash");
+  box.addEventListener(
+    "animationend",
+    () => box.classList.remove("flash"),
+    { once: true }
+  );
+}
+
 async function runManualTranslate() {
   const text = manualInput.value.trim();
   if (!text) {
-    manualResult.innerHTML = `<div class="manual-result error">请先输入要翻译的文本。</div>`;
+    manualResult.innerHTML = `<div class="result-box error">请先输入要翻译的文本。</div>`;
     return;
   }
 
   manualBtn.disabled = true;
-  manualResult.innerHTML = `<div class="manual-result loading">翻译中…</div>`;
+  manualResult.innerHTML = `<div class="result-box loading">翻译中…</div>`;
 
   const resp = await chrome.runtime.sendMessage({
     type: "CN_API_TRANSLATE",
@@ -85,9 +175,10 @@ async function runManualTranslate() {
   manualBtn.disabled = false;
 
   if (!resp || !resp.ok) {
-    manualResult.innerHTML = `<div class="manual-result error">翻译失败：${escapeHtml(
+    manualResult.innerHTML = `<div class="result-box error">翻译失败：${escapeHtml(
       (resp && resp.error) || "未知错误，请检查本地翻译服务是否启动、以及“选项”里的接口地址是否正确。"
     )}</div>`;
+    flashResultBox(manualResult.querySelector(".result-box"));
     return;
   }
 
@@ -97,14 +188,34 @@ async function runManualTranslate() {
   const showTranslationSpeaker = resp.target === "en" && resp.translation;
 
   manualResult.innerHTML = `
-    <div class="manual-result">
+    <div class="result-box success">
       ${phoneticHtml}
       <div class="manual-translation-row">
         <span>${escapeHtml(resp.translation || "")}</span>
-        ${showTranslationSpeaker ? `<button class="speak-btn" id="manual-speak-btn" title="朗读译文">${SPEAKER_SVG}</button>` : ""}
+        <button class="action-btn" id="manual-copy-btn" title="复制译文">${COPY_SVG}</button>
+        ${showTranslationSpeaker ? `<button class="action-btn" id="manual-speak-btn" title="朗读译文">${SPEAKER_SVG}</button>` : ""}
       </div>
     </div>
   `;
+
+  flashResultBox(manualResult.querySelector(".result-box"));
+
+  const copyBtn = document.getElementById("manual-copy-btn");
+  copyBtn?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(resp.translation || "");
+      copyBtn.innerHTML = CHECK_SVG;
+      copyBtn.classList.add("copied");
+      copyBtn.title = "已复制";
+      setTimeout(() => {
+        copyBtn.innerHTML = COPY_SVG;
+        copyBtn.classList.remove("copied");
+        copyBtn.title = "复制译文";
+      }, 1200);
+    } catch (e) {
+      console.warn("[网页译中] 复制失败：", e);
+    }
+  });
 
   document.getElementById("manual-speak-btn")?.addEventListener("click", async () => {
     const cfg = await chrome.storage.sync.get({ accent: "en-GB" });

@@ -75,6 +75,44 @@
     color: #6b7280;
     margin-bottom: 6px;
   }
+
+  /* 模型选择行 */
+  .model-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+  .model-row select {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 6px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 12px;
+    background: #fff;
+    color: #111827;
+  }
+  .icon-btn {
+    width: 30px;
+    flex-shrink: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .icon-btn.spinning svg { animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #model-status {
+    font-size: 11px;
+    color: #6b7280;
+    margin: -2px 0 8px;
+    min-height: 14px;
+  }
+  #model-status.error { color: #dc2626; }
+
   textarea#manual-input {
     width: 100%;
     box-sizing: border-box;
@@ -92,14 +130,49 @@
     outline: none;
     border-color: #2563eb;
   }
-  .manual-result {
+
+  /* 输出结果区域 —— 常驻高亮底色，便于一眼看出"这是结果" */
+  .result-box {
     margin-top: 8px;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
     font-size: 13px;
-    line-height: 1.5;
+    line-height: 1.6;
     word-break: break-word;
   }
-  .manual-result.loading { color: #6b7280; }
-  .manual-result.error { color: #dc2626; }
+  .result-box.loading {
+    color: #6b7280;
+    background: #f9fafb;
+    border-style: dashed;
+  }
+  .result-box.success {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+    color: #14532d;
+  }
+  .result-box.error {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #991b1b;
+  }
+  /* 翻译刚完成时的“完成”闪烁提示，跟背景色无关，颜色够醒目 */
+  .result-box.flash {
+    animation: flashHighlight 0.9s ease-out;
+  }
+  @keyframes flashHighlight {
+    0% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.55); }
+    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+  }
+  .result-box.error.flash {
+    animation-name: flashHighlightError;
+  }
+  @keyframes flashHighlightError {
+    0% { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.5); }
+    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+  }
+
   .manual-phonetic {
     color: #6b7280;
     font-size: 12px;
@@ -110,7 +183,10 @@
     align-items: flex-start;
     gap: 6px;
   }
-  .speak-btn {
+  .manual-translation-row span {
+    flex: 1;
+  }
+  .action-btn {
     border: none;
     background: none;
     padding: 2px;
@@ -120,16 +196,25 @@
     color: #6b7280;
     flex-shrink: 0;
   }
-  .speak-btn:hover { color: #2563eb; background: none; }
+  .action-btn:hover { color: #2563eb; background: none; }
+  .action-btn.copied { color: #16a34a; }
 </style>
 </head>
 <body>
-  <h1>翻译</h1>
+  <h1>网页译中</h1>
   <div class="seg" id="direction-seg">
     <button data-value="auto">自动</button>
     <button data-value="en2zh">英→中</button>
     <button data-value="zh2en">中→英</button>
   </div>
+
+  <div class="section-title">模型</div>
+  <div class="model-row">
+    <select id="model-select"></select>
+    <button class="icon-btn" id="btn-refresh-model" title="刷新模型列表">⟳</button>
+  </div>
+  <div id="model-status"></div>
+
   <button class="primary" id="btn-translate-page">翻译本页</button>
   <button id="btn-toggle-sidebar">显示 / 隐藏翻译面板</button>
 
@@ -141,8 +226,6 @@
   <div id="manual-result"></div>
 
   <div class="tip">
-    选中网页文字后右键即可翻译并显示音标（按上面选择的方向翻译）。<br />
-    整页翻译结果会出现在页面右侧面板中。<br />
     <a href="#" id="open-options">设置</a>
   </div>
   <script src="popup.js"></script>
