@@ -69,9 +69,12 @@ function renderModelOptions(models, selected) {
     const opt = document.createElement("option");
     opt.value = name;
     opt.textContent = name;
-    if (name === selected) opt.selected = true;
     modelSelect.appendChild(opt);
   }
+
+  // 用 select.value 强制生效一次，保证下拉框默认选中的一定是“选项”页里保存的那个模型，
+  // 不会因为异步刷新顺序、或者上面 option.selected 的判断被覆盖掉
+  if (selected) modelSelect.value = selected;
 }
 
 async function refreshModelList(selected) {
@@ -99,9 +102,11 @@ async function refreshModelList(selected) {
 }
 
 async function initModelSelect() {
-  const cfg = await chrome.storage.sync.get({ model: "" });
-  renderModelOptions(cfg.model ? [cfg.model] : [], cfg.model);
-  refreshModelList(cfg.model);
+  // 用和 options.js / background.js 相同的 CN_GET_CONFIG 读取，确保拿到的是“选项”页里实际保存的那个模型
+  const cfg = await chrome.runtime.sendMessage({ type: "CN_GET_CONFIG" });
+  const savedModel = (cfg && cfg.model) || "";
+  renderModelOptions(savedModel ? [savedModel] : [], savedModel);
+  refreshModelList(savedModel);
 }
 
 modelSelect.addEventListener("change", () => {
