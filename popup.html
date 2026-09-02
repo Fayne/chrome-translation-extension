@@ -1,232 +1,263 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<title>翻译</title>
-<style>
-  body {
-    width: 300px;
-    margin: 0;
-    padding: 14px;
-    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
-    color: #111827;
-  }
-  h1 {
-    font-size: 15px;
-    margin: 0 0 10px;
-  }
-  button {
-    width: 100%;
-    padding: 9px 0;
-    margin-bottom: 8px;
-    border: 1px solid #d1d5db;
-    background: #f9fafb;
-    border-radius: 6px;
-    font-size: 13px;
-    cursor: pointer;
-  }
-  button:hover { background: #f3f4f6; }
-  button.primary {
-    background: #2563eb;
-    color: #fff;
-    border-color: #2563eb;
-  }
-  button.primary:hover { background: #1d4ed8; }
-  button.primary:disabled {
-    background: #93c5fd;
-    border-color: #93c5fd;
-    cursor: default;
-  }
-  .tip {
-    font-size: 12px;
-    color: #6b7280;
-    margin-top: 8px;
-    line-height: 1.5;
-  }
-  a { color: #2563eb; text-decoration: none; }
-  .seg {
-    display: flex;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    overflow: hidden;
-    margin-bottom: 10px;
-  }
-  .seg button {
-    flex: 1;
-    margin: 0;
-    border: none;
-    border-radius: 0;
-    background: #f9fafb;
-    font-size: 12px;
-    padding: 7px 0;
-  }
-  .seg button + button { border-left: 1px solid #d1d5db; }
-  .seg button.active {
-    background: #2563eb;
-    color: #fff;
-  }
-  .divider {
-    border: none;
-    border-top: 1px solid #e5e7eb;
-    margin: 12px 0;
-  }
-  .section-title {
-    font-size: 12px;
-    color: #6b7280;
-    margin-bottom: 6px;
-  }
+  <meta charset="UTF-8" />
+  <title>翻译</title>
+  <style>
+    body {
+      width: 300px;
+      margin: 0;
+      padding: 14px;
+      font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #111827;
+    }
+    h1 {
+      font-size: 15px;
+      margin: 0 0 10px;
+    }
+    button {
+      width: 100%;
+      padding: 9px 0;
+      margin-bottom: 8px;
+      border: 1px solid #d1d5db;
+      background: #f9fafb;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #f3f4f6; }
+    button.primary {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    button.primary:hover { background: #1d4ed8; }
+    button.primary:disabled {
+      background: #93c5fd;
+      border-color: #93c5fd;
+      cursor: default;
+    }
+    .tip {
+      font-size: 12px;
+      color: #6b7280;
+      margin-top: 8px;
+      line-height: 1.5;
+    }
+    a { color: #2563eb; text-decoration: none; }
+    .seg {
+      display: flex;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .seg button {
+      flex: 1;
+      margin: 0;
+      border: none;
+      border-radius: 0;
+      background: #f9fafb;
+      font-size: 12px;
+      padding: 7px 0;
+    }
+    .seg button + button { border-left: 1px solid #d1d5db; }
+    .seg button.active {
+      background: #2563eb;
+      color: #fff;
+    }
+    .divider {
+      border: none;
+      border-top: 1px solid #e5e7eb;
+      margin: 12px 0;
+    }
+    .section-title {
+      font-size: 12px;
+      color: #6b7280;
+      margin-bottom: 6px;
+    }
 
-  /* 模型选择行 */
-  .model-row {
-    display: flex;
-    gap: 6px;
-    margin-bottom: 6px;
-  }
-  .model-row select {
-    flex: 1;
-    min-width: 0;
-    padding: 7px 6px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    font-size: 12px;
-    background: #fff;
-    color: #111827;
-  }
-  .icon-btn {
-    width: 30px;
-    flex-shrink: 0;
-    padding: 0;
-    margin: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    line-height: 1;
-  }
-  .icon-btn.spinning svg { animation: spin 0.8s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  #model-status {
-    font-size: 11px;
-    color: #6b7280;
-    margin: -2px 0 8px;
-    min-height: 14px;
-  }
-  #model-status.error { color: #dc2626; }
+    /* 模型选择行 */
+    .model-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+    .model-row select {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 6px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 12px;
+      background: #fff;
+      color: #111827;
+    }
+    .icon-btn {
+      width: 30px;
+      flex-shrink: 0;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .icon-btn.spinning svg { animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #model-status {
+      font-size: 11px;
+      color: #6b7280;
+      margin: -2px 0 8px;
+      min-height: 14px;
+    }
+    #model-status.error { color: #dc2626; }
 
-  textarea#manual-input {
-    width: 100%;
-    box-sizing: border-box;
-    min-height: 64px;
-    max-height: 160px;
-    resize: vertical;
-    padding: 8px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    font-size: 13px;
-    font-family: inherit;
-    margin-bottom: 8px;
-  }
-  textarea#manual-input:focus {
-    outline: none;
-    border-color: #2563eb;
-  }
+    textarea#manual-input {
+      width: 100%;
+      box-sizing: border-box;
+      min-height: 64px;
+      max-height: 160px;
+      resize: vertical;
+      padding: 8px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-size: 13px;
+      font-family: inherit;
+      margin-bottom: 8px;
+    }
+    textarea#manual-input:focus {
+      outline: none;
+      border-color: #2563eb;
+    }
 
-  /* 输出结果区域 —— 常驻高亮底色，便于一眼看出"这是结果" */
-  .result-box {
-    margin-top: 8px;
-    padding: 10px;
-    border-radius: 8px;
-    border: 1px solid #e5e7eb;
-    background: #f9fafb;
-    font-size: 13px;
-    line-height: 1.6;
-    word-break: break-word;
-  }
-  .result-box.loading {
-    color: #6b7280;
-    background: #f9fafb;
-    border-style: dashed;
-  }
-  .result-box.success {
-    background: #f0fdf4;
-    border-color: #bbf7d0;
-    color: #14532d;
-  }
-  .result-box.error {
-    background: #fef2f2;
-    border-color: #fecaca;
-    color: #991b1b;
-  }
-  /* 翻译刚完成时的“完成”闪烁提示，跟背景色无关，颜色够醒目 */
-  .result-box.flash {
-    animation: flashHighlight 0.9s ease-out;
-  }
-  @keyframes flashHighlight {
-    0% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.55); }
-    100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-  }
-  .result-box.error.flash {
-    animation-name: flashHighlightError;
-  }
-  @keyframes flashHighlightError {
-    0% { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.5); }
-    100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-  }
+    /* 输出结果区域 —— 常驻高亮底色，便于一眼看出"这是结果" */
+    .result-box {
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #e5e7eb;
+      background: #f9fafb;
+      font-size: 13px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+    .result-box.loading {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #4b5563;
+      background: #eff6ff;
+      border-style: dashed;
+      border-color: #bfdbfe;
+    }
+    .spinner {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 2px solid #bfdbfe;
+      border-top-color: #2563eb;
+      animation: spin 0.7s linear infinite;
+    }
+    .btn-spinner {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.5);
+      border-top-color: #fff;
+      animation: spin 0.7s linear infinite;
+    }
+    button.primary.loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      cursor: default;
+    }
+    .result-box.success {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+      color: #14532d;
+    }
+    .result-box.error {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: #991b1b;
+    }
+    /* 翻译刚完成时的“完成”闪烁提示，跟背景色无关，颜色够醒目 */
+    .result-box.flash {
+      animation: flashHighlight 0.9s ease-out;
+    }
+    @keyframes flashHighlight {
+      0% { box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.55); }
+      100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
+    }
+    .result-box.error.flash {
+      animation-name: flashHighlightError;
+    }
+    @keyframes flashHighlightError {
+      0% { box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.5); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
 
-  .manual-phonetic {
-    color: #6b7280;
-    font-size: 12px;
-    margin-bottom: 4px;
-  }
-  .manual-translation-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-  }
-  .manual-translation-row span {
-    flex: 1;
-  }
-  .action-btn {
-    border: none;
-    background: none;
-    padding: 2px;
-    margin: 0;
-    width: auto;
-    cursor: pointer;
-    color: #6b7280;
-    flex-shrink: 0;
-  }
-  .action-btn:hover { color: #2563eb; background: none; }
-  .action-btn.copied { color: #16a34a; }
-</style>
+    .manual-phonetic {
+      color: #6b7280;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .manual-translation-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+    }
+    .manual-translation-row span {
+      flex: 1;
+    }
+    .action-btn {
+      border: none;
+      background: none;
+      padding: 2px;
+      margin: 0;
+      width: auto;
+      cursor: pointer;
+      color: #6b7280;
+      flex-shrink: 0;
+    }
+    .action-btn:hover { color: #2563eb; background: none; }
+    .action-btn.copied { color: #16a34a; }
+  </style>
 </head>
 <body>
-  <div class="seg" id="direction-seg">
-    <button data-value="auto">自动</button>
-    <button data-value="en2zh">英→中</button>
-    <button data-value="zh2en">中→英</button>
-  </div>
+<div class="seg" id="direction-seg">
+  <button data-value="auto">自动</button>
+  <button data-value="en2zh">英→中</button>
+  <button data-value="zh2en">中→英</button>
+</div>
 
-  <div class="section-title">模型</div>
-  <div class="model-row">
-    <select id="model-select"></select>
-    <button class="icon-btn" id="btn-refresh-model" title="刷新模型列表">⟳</button>
-  </div>
-  <div id="model-status"></div>
+<div class="section-title">模型</div>
+<div class="model-row">
+  <select id="model-select"></select>
+  <button class="icon-btn" id="btn-refresh-model" title="刷新模型列表">⟳</button>
+</div>
+<div id="model-status"></div>
 
-  <button class="primary" id="btn-translate-page">翻译本页</button>
-  <button id="btn-toggle-sidebar">显示 / 隐藏翻译面板</button>
+<button class="primary" id="btn-translate-page">翻译本页</button>
+<button id="btn-toggle-sidebar">显示 / 隐藏翻译面板</button>
 
-  <hr class="divider" />
+<hr class="divider" />
 
-  <div class="section-title">直接输入文本翻译</div>
-  <textarea id="manual-input" placeholder="在此输入或粘贴要翻译的文本…（Ctrl/⌘ + Enter 翻译）"></textarea>
-  <button class="primary" id="btn-manual-translate">翻译文本</button>
-  <div id="manual-result"></div>
+<div class="section-title">直接输入文本翻译</div>
+<textarea id="manual-input" placeholder="在此输入或粘贴要翻译的文本…（Ctrl/⌘ + Enter 翻译）"></textarea>
+<button class="primary" id="btn-manual-translate">翻译文本</button>
+<div id="manual-result"></div>
 
-  <div class="tip">
-    <a href="#" id="open-options">设置</a>
-  </div>
-  <script src="popup.js"></script>
+<div class="tip">
+  <a href="#" id="open-options">设置</a>
+</div>
+<script src="popup.js"></script>
 </body>
 </html>

@@ -155,41 +155,29 @@ function flashResultBox(box) {
   void box.offsetWidth;
   box.classList.add("flash");
   box.addEventListener(
-    "animationend",
-    () => box.classList.remove("flash"),
-    { once: true }
+      "animationend",
+      () => box.classList.remove("flash"),
+      { once: true }
   );
 }
 
-async function runManualTranslate() {
-  const text = manualInput.value.trim();
-  if (!text) {
-    manualResult.innerHTML = `<div class="result-box error">请先输入要翻译的文本。</div>`;
-    return;
-  }
-
-  manualBtn.disabled = true;
-  manualResult.innerHTML = `<div class="result-box loading">翻译中…</div>`;
-
-  const resp = await chrome.runtime.sendMessage({
-    type: "CN_API_TRANSLATE",
-    text,
-    reqType: "selection",
-  });
-
-  manualBtn.disabled = false;
+// 把“翻译结果渲染到 manual-result”这段逻辑抽出来，
+// 这样无论是刚翻译完调用，还是 popup 重新打开后从缓存里恢复调用，都能复用同一份渲染代码。
+// options.flash 控制是否播放高亮动画：刚翻译完要有动画反馈，恢复历史结果则不需要动画。
+function renderManualResult(resp, options = {}) {
+  const { flash = true } = options;
 
   if (!resp || !resp.ok) {
     manualResult.innerHTML = `<div class="result-box error">翻译失败：${escapeHtml(
-      (resp && resp.error) || "未知错误，请检查本地翻译服务是否启动、以及“选项”里的接口地址是否正确。"
+        (resp && resp.error) || "未知错误，请检查本地翻译服务是否启动、以及“选项”里的接口地址是否正确。"
     )}</div>`;
-    flashResultBox(manualResult.querySelector(".result-box"));
+    if (flash) flashResultBox(manualResult.querySelector(".result-box"));
     return;
   }
 
   const phoneticHtml = resp.phonetic
-    ? `<div class="manual-phonetic">/${escapeHtml(resp.phonetic)}/</div>`
-    : "";
+      ? `<div class="manual-phonetic">/${escapeHtml(resp.phonetic)}/</div>`
+      : "";
   const showTranslationSpeaker = resp.target === "en" && resp.translation;
 
   manualResult.innerHTML = `
@@ -203,7 +191,7 @@ async function runManualTranslate() {
     </div>
   `;
 
-  flashResultBox(manualResult.querySelector(".result-box"));
+  if (flash) flashResultBox(manualResult.querySelector(".result-box"));
 
   const copyBtn = document.getElementById("manual-copy-btn");
   copyBtn?.addEventListener("click", async () => {
@@ -228,7 +216,50 @@ async function runManualTranslate() {
   });
 }
 
+async function runManualTranslate() {
+  const text = manualInput.value.trim();
+  if (!text) {
+    manualResult.innerHTML = `<div class="result-box error">请先输入要翻译的文本。</div>`;
+    return;
+  }
+
+  manualBtn.disabled = true;
+  manualBtn.classList.add("loading");
+  const originalBtnText = manualBtn.textContent;
+  manualBtn.innerHTML = `<span class="btn-spinner"></span>翻译中…`;
+  manualResult.innerHTML = `<div class="result-box loading"><span class="spinner"></span>翻译中，请稍候…</div>`;
+
+  const resp = await chrome.runtime.sendMessage({
+    type: "CN_API_TRANSLATE",
+    text,
+    reqType: "selection",
+  });
+
+  manualBtn.disabled = false;
+  manualBtn.classList.remove("loading");
+  manualBtn.textContent = originalBtnText;
+  renderManualResult(resp, { flash: true });
+}
+
 manualBtn.addEventListener("click", runManualTranslate);
+
+// popup 每次打开都是全新状态：如果上一次是因为切窗口导致 popup 被销毁、
+// 翻译请求在后台悄悄跑完了，这里就把那个结果找回来直接展示，
+// 避免用户重新输入一遍、也避免服务端那次请求的结果被白白浪费。
+async function restoreLastManualResult() {
+  const { lastManualTranslate } = await chrome.storage.local.get("lastManualTranslate");
+  if (!lastManualTranslate) return;
+
+  const { inputText, result, ts } = lastManualTranslate;
+  // 超过 5 分钟的结果就不自动带出来了，避免用户困惑“这是刚才的还是很久以前的”
+  const FIVE_MINUTES = 5 * 60 * 1000;
+  if (!inputText || !result || Date.now() - ts > FIVE_MINUTES) return;
+
+  manualInput.value = inputText;
+  renderManualResult(result, { flash: false });
+}
+
+restoreLastManualResult();
 
 manualInput.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {

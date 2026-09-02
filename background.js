@@ -39,22 +39,24 @@ chrome.runtime.onInstalled.addListener(() => {
     chrome.storage.sync.set(cfg);
   });
 
-  chrome.contextMenus.create({
-    id: "translate-selection",
-    title: '翻译 "%s"',
-    contexts: ["selection"]
-  });
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "translate-selection",
+      title: '翻译 "%s"',
+      contexts: ["selection"]
+    });
 
-  chrome.contextMenus.create({
-    id: "translate-page",
-    title: "翻译整个页面（按当前方向设置）",
-    contexts: ["page", "selection", "link", "image"]
-  });
+    chrome.contextMenus.create({
+      id: "translate-page",
+      title: "翻译整个页面（按当前方向设置）",
+      contexts: ["page", "selection", "link", "image"]
+    });
 
-  chrome.contextMenus.create({
-    id: "toggle-sidebar",
-    title: "显示 / 隐藏翻译面板",
-    contexts: ["page", "selection", "link", "image"]
+    chrome.contextMenus.create({
+      id: "toggle-sidebar",
+      title: "显示 / 隐藏翻译面板",
+      contexts: ["page", "selection", "link", "image"]
+    });
   });
 });
 
@@ -126,7 +128,23 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === "CN_API_TRANSLATE") {
     requestTranslate(msg.text, {
       type: msg.reqType,
-    }).then(sendResponse);
+    }).then((result) => {
+      // 无论 popup 是否还在（切窗口导致 popup 被销毁也一样），
+      // 先把这次“手动输入翻译”的结果落盘，popup 下次打开时可以直接读到，
+      // 不会因为 popup 提前关闭就让这次请求的结果白白丢掉。
+      if (msg.reqType === "selection") {
+        chrome.storage.local.set({
+          lastManualTranslate: { inputText: msg.text, result, ts: Date.now() },
+        });
+      }
+      // popup 如果已经被销毁，这里 sendResponse 会静默失败或抛出，
+      // 用 try/catch 兜底，不影响上面落盘的逻辑已经执行完毕。
+      try {
+        sendResponse(result);
+      } catch (e) {
+        // popup 已关闭，忽略即可
+      }
+    });
     return true; // 异步响应
   }
 
